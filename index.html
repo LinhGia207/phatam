@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Pronunciation Checker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gradient-to-r from-blue-50 to-indigo-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white rounded-2xl shadow-xl p-6 max-w-md w-full text-center">
+        <h1 class="text-2xl font-bold text-indigo-700 mb-2">
+            <i class="fa-solid fa-microphone-lines mr-2"></i>Check Phát Âm Tiếng Anh
+        </h1>
+        <p class="text-gray-500 text-sm mb-6">Sử dụng Google Speech API miễn phí trên trình duyệt</p>
+
+        <div class="mb-5 text-left">
+            <label class="block text-sm font-semibold text-gray-700 mb-2">Câu/Từ muốn luyện tập:</label>
+            <input type="text" id="targetText" value="Hello, how are you today?" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-lg">
+        </div>
+
+        <div class="mb-6">
+            <button id="startBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold p-4 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none w-20 h-20 flex items-center justify-center mx-auto">
+                <i id="micIcon" class="fa-solid fa-microphone text-3xl"></i>
+            </button>
+            <p id="status" class="text-sm text-gray-500 mt-2">Nhấn nút để bắt đầu nói</p>
+        </div>
+
+        <div class="border-t pt-4 text-left">
+            <h3 class="text-sm font-semibold text-gray-700 mb-2">Kết quả phân tích:</h3>
+            
+            <div class="bg-gray-50 p-3 rounded-lg mb-3 min-h-[60px]">
+                <span class="text-xs text-gray-400 block">Bạn đã nói:</span>
+                <p id="resultText" class="text-lg font-medium text-gray-800 italic">...</p>
+            </div>
+
+            <div id="evaluationBox" class="hidden p-3 rounded-lg flex items-center justify-between">
+                <span id="evaluationMsg" class="font-bold text-lg"></span>
+                <span id="accuracyScore" class="text-2xl font-black"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Kiểm tra xem trình duyệt có hỗ trợ Speech Recognition không
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!SpeechRecognition) {
+            alert("Trình duyệt của bạn không hỗ trợ Web Speech API. Vui lòng dùng Google Chrome hoặc Microsoft Edge nhé!");
+        } else {
+            const recognition = new SpeechRecognition();
+            // Cấu hình nhận diện Tiếng Anh (Mỹ)
+            recognition.lang = 'en-US'; 
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            const startBtn = document.getElementById('startBtn');
+            const micIcon = document.getElementById('micIcon');
+            const status = document.getElementById('status');
+            const targetTextInp = document.getElementById('targetText');
+            const resultText = document.getElementById('resultText');
+            const evaluationBox = document.getElementById('evaluationBox');
+            const evaluationMsg = document.getElementById('evaluationMsg');
+            const accuracyScore = document.getElementById('accuracyScore');
+
+            let isRecording = false;
+
+            startBtn.addEventListener('click', () => {
+                if (!isRecording) {
+                    recognition.start();
+                } else {
+                    recognition.stop();
+                }
+            });
+
+            // Khi bắt đầu ghi âm
+            recognition.onstart = () => {
+                isRecording = true;
+                status.innerText = "Đang lắng nghe... Hãy nói đi!";
+                status.classList.add('text-red-500', 'animate-pulse');
+                micIcon.className = "fa-solid fa-stop text-3xl text-red-500";
+                startBtn.classList.replace('bg-indigo-600', 'bg-red-100');
+            };
+
+            // Khi kết thúc ghi âm
+            recognition.onend = () => {
+                isRecording = false;
+                status.innerText = "Nhấn nút để bắt đầu nói";
+                status.classList.remove('text-red-500', 'animate-pulse');
+                micIcon.className = "fa-solid fa-microphone text-3xl";
+                startBtn.className = startBtn.className.replace(/bg-red-100.*/, 'bg-indigo-600 hover:bg-indigo-700 text-white font-bold p-4 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none w-20 h-20 flex items-center justify-center mx-auto');
+            };
+
+            // Xử lý kết quả trả về từ Google API
+            recognition.onresult = (event) => {
+                const speechToText = event.results[0][0].transcript;
+                resultText.innerText = speechToText;
+
+                // Chuẩn hóa chuỗi để so sánh (xóa dấu chấm, phẩy, viết thường)
+                const cleanTarget = targetTextInp.value.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").trim();
+                const cleanSpeech = speechToText.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").trim();
+
+                evaluationBox.classList.remove('hidden');
+
+                if (cleanTarget === cleanSpeech) {
+                    // Đúng hoàn toàn
+                    evaluationBox.className = "p-3 rounded-lg flex items-center justify-between bg-green-100 text-green-800 mt-3";
+                    evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-check mr-2'></i> Tuyệt vời! Phát âm chuẩn.";
+                    accuracyScore.innerText = "100%";
+                } else {
+                    // Tính toán độ khớp cơ bản bằng thuật toán Levenshtein đơn giản hoặc so sánh từ
+                    const targetWords = cleanTarget.split(' ');
+                    const speechWords = cleanSpeech.split(' ');
+                    let matchCount = 0;
+
+                    targetWords.forEach(word => {
+                        if (speechWords.includes(word)) matchCount++;
+                    });
+
+                    const accuracy = Math.round((matchCount / targetWords.length) * 100);
+
+                    if (accuracy >= 70) {
+                        evaluationBox.className = "p-3 rounded-lg flex items-center justify-between bg-yellow-100 text-yellow-800 mt-3";
+                        evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-exclamation mr-2'></i> Gần đúng rồi, cố lên!";
+                    } else {
+                        evaluationBox.className = "p-3 rounded-lg flex items-center justify-between bg-red-100 text-red-800 mt-3";
+                        evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-xmark mr-2'></i> Chưa chính xác, thử lại nhé.";
+                    }
+                    accuracyScore.innerText = `${accuracy}%`;
+                }
+            };
+
+            // Xử lý lỗi
+            recognition.onerror = (event) => {
+                status.innerText = "Có lỗi xảy ra: " + event.error;
+            };
+        }
+    </script>
+</body>
+</html>
