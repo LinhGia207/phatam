@@ -13,21 +13,24 @@
         <h1 class="text-2xl font-bold text-indigo-700 mb-2">
             <i class="fa-solid fa-microphone-lines mr-2"></i>Check Phát Âm Tiếng Anh
         </h1>
-        <p class="text-gray-500 text-sm mb-6">Sử dụng Google Speech API miễn phí trên trình duyệt</p>
+        <p class="text-gray-500 text-sm mb-6">Sử dụng Google Speech API miễn phí</p>
 
+        <!-- Ô nhập câu mẫu -->
         <div class="mb-5 text-left">
             <label class="block text-sm font-semibold text-gray-700 mb-2">Câu/Từ muốn luyện tập:</label>
             <input type="text" id="targetText" value="Hello, how are you today?" 
                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-lg">
         </div>
 
+        <!-- Nút bấm nói -->
         <div class="mb-6">
             <button id="startBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold p-4 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none w-20 h-20 flex items-center justify-center mx-auto">
                 <i id="micIcon" class="fa-solid fa-microphone text-3xl"></i>
             </button>
-            <p id="status" class="text-sm text-gray-500 mt-2">Nhấn nút để bắt đầu nói</p>
+            <p id="status" class="text-sm font-medium text-gray-500 mt-2">Nhấn nút để bắt đầu nói</p>
         </div>
 
+        <!-- Kết quả hiển thị -->
         <div class="border-t pt-4 text-left">
             <h3 class="text-sm font-semibold text-gray-700 mb-2">Kết quả phân tích:</h3>
             
@@ -36,30 +39,30 @@
                 <p id="resultText" class="text-lg font-medium text-gray-800 italic">...</p>
             </div>
 
+            <!-- Đánh giá đúng/sai -->
             <div id="evaluationBox" class="hidden p-3 rounded-lg flex items-center justify-between">
-                <span id="evaluationMsg" class="font-bold text-lg"></span>
-                <span id="accuracyScore" class="text-2xl font-black"></span>
+                <span id="evaluationMsg" class="font-bold text-sm"></span>
+                <span id="accuracyScore" class="text-xl font-black"></span>
             </div>
         </div>
     </div>
 
     <script>
-        // Kiểm tra xem trình duyệt có hỗ trợ Speech Recognition không
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         
         if (!SpeechRecognition) {
-            alert("Trình duyệt của bạn không hỗ trợ Web Speech API. Vui lòng dùng Google Chrome hoặc Microsoft Edge nhé!");
+            alert("Trình duyệt không hỗ trợ! Bạn phải dùng Google Chrome hoặc Microsoft Edge trên máy tính/Android.");
         } else {
             const recognition = new SpeechRecognition();
-            // Cấu hình nhận diện Tiếng Anh (Mỹ)
             recognition.lang = 'en-US'; 
             recognition.interimResults = false;
+            // Tăng thời gian chờ tối đa để không bị ngắt âm giữa chừng
             recognition.maxAlternatives = 1;
 
             const startBtn = document.getElementById('startBtn');
             const micIcon = document.getElementById('micIcon');
             const status = document.getElementById('status');
-            const targetTextInp = document.getElementById('targetText');
+            const targetTextInInp = document.getElementById('targetText');
             const resultText = document.getElementById('resultText');
             const evaluationBox = document.getElementById('evaluationBox');
             const evaluationMsg = document.getElementById('evaluationMsg');
@@ -67,52 +70,65 @@
 
             let isRecording = false;
 
+            // Hàm thay đổi giao diện khi ĐANG NÓI
+            function setUiRecording() {
+                isRecording = true;
+                status.innerText = "Đang ghi âm... Hãy nói tiếng Anh!";
+                status.className = "text-sm font-semibold text-red-500 animate-pulse mt-2";
+                micIcon.className = "fa-solid fa-stop text-3xl text-red-600";
+                startBtn.className = "bg-red-100 border-2 border-red-500 text-white font-bold p-4 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none w-20 h-20 flex items-center justify-center mx-auto";
+            }
+
+            // Hàm thay đổi giao diện khi DỪNG NÓI
+            function setUiIdle() {
+                isRecording = false;
+                status.innerText = "Nhấn nút để bắt đầu nói";
+                status.className = "text-sm font-medium text-gray-500 mt-2";
+                micIcon.className = "fa-solid fa-microphone text-3xl text-white";
+                startBtn.className = "bg-indigo-600 hover:bg-indigo-700 text-white font-bold p-4 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none w-20 h-20 flex items-center justify-center mx-auto";
+            }
+
             startBtn.addEventListener('click', () => {
                 if (!isRecording) {
-                    recognition.start();
+                    // Yêu cầu quyền mic trước khi chạy để tránh lỗi block ẩn
+                    navigator.mediaDevices.getUserMedia({ audio: true })
+                    .then(() => {
+                        recognition.start();
+                    })
+                    .catch(err => {
+                        status.innerText = "Lỗi: Bạn chưa cấp quyền Microphone cho trang web!";
+                        status.className = "text-sm font-bold text-red-600 mt-2";
+                        alert("Vui lòng click vào biểu tượng 🔒 (Ổ khóa) trên thanh địa chỉ trình duyệt và chọn 'Cho phép (Allow)' Microphone.");
+                    });
                 } else {
                     recognition.stop();
                 }
             });
 
-            // Khi bắt đầu ghi âm
             recognition.onstart = () => {
-                isRecording = true;
-                status.innerText = "Đang lắng nghe... Hãy nói đi!";
-                status.classList.add('text-red-500', 'animate-pulse');
-                micIcon.className = "fa-solid fa-stop text-3xl text-red-500";
-                startBtn.classList.replace('bg-indigo-600', 'bg-red-100');
+                setUiRecording();
             };
 
-            // Khi kết thúc ghi âm
             recognition.onend = () => {
-                isRecording = false;
-                status.innerText = "Nhấn nút để bắt đầu nói";
-                status.classList.remove('text-red-500', 'animate-pulse');
-                micIcon.className = "fa-solid fa-microphone text-3xl";
-                startBtn.className = startBtn.className.replace(/bg-red-100.*/, 'bg-indigo-600 hover:bg-indigo-700 text-white font-bold p-4 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none w-20 h-20 flex items-center justify-center mx-auto');
+                setUiIdle();
             };
 
-            // Xử lý kết quả trả về từ Google API
             recognition.onresult = (event) => {
                 const speechToText = event.results[0][0].transcript;
                 resultText.innerText = speechToText;
 
-                // Chuẩn hóa chuỗi để so sánh (xóa dấu chấm, phẩy, viết thường)
-                const cleanTarget = targetTextInp.value.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").trim();
+                const cleanTarget = targetTextInInp.value.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").trim();
                 const cleanSpeech = speechToText.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").trim();
 
                 evaluationBox.classList.remove('hidden');
 
                 if (cleanTarget === cleanSpeech) {
-                    // Đúng hoàn toàn
                     evaluationBox.className = "p-3 rounded-lg flex items-center justify-between bg-green-100 text-green-800 mt-3";
-                    evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-check mr-2'></i> Tuyệt vời! Phát âm chuẩn.";
+                    evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-check mr-2'></i> Xuất sắc! Chuẩn 100%.";
                     accuracyScore.innerText = "100%";
                 } else {
-                    // Tính toán độ khớp cơ bản bằng thuật toán Levenshtein đơn giản hoặc so sánh từ
-                    const targetWords = cleanTarget.split(' ');
-                    const speechWords = cleanSpeech.split(' ');
+                    const targetWords = cleanTarget.split(/\s+/);
+                    const speechWords = cleanSpeech.split(/\s+/);
                     let matchCount = 0;
 
                     targetWords.forEach(word => {
@@ -121,20 +137,34 @@
 
                     const accuracy = Math.round((matchCount / targetWords.length) * 100);
 
-                    if (accuracy >= 70) {
+                    if (accuracy >= 75) {
+                        evaluationBox.className = "p-3 rounded-lg flex items-center justify-between bg-green-50 text-green-700 mt-3 border border-green-200";
+                        evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-exclamation mr-2'></i> Khá tốt, sai vài chỗ.";
+                    } else if (accuracy >= 40) {
                         evaluationBox.className = "p-3 rounded-lg flex items-center justify-between bg-yellow-100 text-yellow-800 mt-3";
-                        evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-exclamation mr-2'></i> Gần đúng rồi, cố lên!";
+                        evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-exclamation mr-2'></i> Cần luyện tập thêm.";
                     } else {
                         evaluationBox.className = "p-3 rounded-lg flex items-center justify-between bg-red-100 text-red-800 mt-3";
-                        evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-xmark mr-2'></i> Chưa chính xác, thử lại nhé.";
+                        evaluationMsg.innerHTML = "<i class='fa-solid fa-circle-xmark mr-2'></i> Phát âm chưa đúng.";
                     }
                     accuracyScore.innerText = `${accuracy}%`;
                 }
             };
 
-            // Xử lý lỗi
+            // BẮT LỖI CHI TIẾT TẠI ĐÂY
             recognition.onerror = (event) => {
-                status.innerText = "Có lỗi xảy ra: " + event.error;
+                setUiIdle();
+                console.error(event.error);
+                if (event.error === 'no-speech') {
+                    status.innerText = "Không nghe thấy tiếng. Bạn hãy nói to hơn hoặc gần mic hơn nhé!";
+                } else if (event.error === 'not-allowed') {
+                    status.innerText = "Lỗi: Click ổ khóa trên URL để bật quyền Mic.";
+                } else if (event.error === 'network') {
+                    status.innerText = "Lỗi kết nối mạng mạng (API Google cần Internet).";
+                } else {
+                    status.innerText = "Lỗi: " + event.error;
+                }
+                status.className = "text-sm font-semibold text-amber-600 mt-2";
             };
         }
     </script>
